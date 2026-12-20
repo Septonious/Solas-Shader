@@ -38,12 +38,6 @@ void calculateVLParameters(inout float intensity, inout float distanceFactor, in
 
     float timeIntensityFactor = fmix(VL_NIGHT * 2.0, fmix(VL_MORNING_EVENING, VL_DAY, timeBrightness), sunVisibility);
 
-    float averageDepth = 0.0;
-	for (float i = 0.1; i < 1.0; i += 0.1) {
-		float depthSample = texelFetch(depthtex0, ivec2(viewWidth * i * 0.55, viewHeight * 0.65), 0).r;
-			  depthSample = pow4(depthSample) * float(depthSample > 0.05);
-		averageDepth += depthSample * 0.1;
-	}
     float closedSpaceFactor = 1.0 - min(1.0, pow8(eBS) * 0.5 + averageDepth * (0.7 - eBS * eBS * 0.35));
 
     intensity = fmix((VoLClamped * VoLClamped * VL_STRENGTH_RATIO + (1.0 - VL_STRENGTH_RATIO)) * (1.0 - timeBrightness), 1.0 + sunVisibility, wetness);
@@ -79,6 +73,11 @@ void computeVolumetricLight(inout vec3 vl, in vec3 translucent, in float dither)
     if (totalVisibility <= 0.0) return;
 
 	float z1 = texture2D(depthtex1, texCoord).r;
+	if (z0 < z1 && translucent != vec3(0.0)) {
+		float mat = texelFetch(colortex3, ivec2(gl_FragCoord.xy), 0).b;
+		if (mat > 0.24 && mat < 0.26) z1 = z0;
+	}
+
 	float linearZ0 = getLinearDepth(z0, gbufferProjectionInverse);
 	float linearZ1 = getLinearDepth(z1, gbufferProjectionInverse);
 
@@ -91,8 +90,8 @@ void computeVolumetricLight(inout vec3 vl, in vec3 translucent, in float dither)
     linearZ0 = min(linearZ0, DHlinearZ0);
     linearZ1 = min(linearZ1, DHlinearZ1);
     #elif defined VOXY
-    float VXz0 = texture(vxDepthTexOpaque, texCoord).r;
-    float VXz1 = texture(vxDepthTexTrans, texCoord).r;
+    float VXz0 = texture(vxDepthTexTrans, texCoord).r;
+    float VXz1 = texture(vxDepthTexOpaque, texCoord).r;
     float VXlinearZ0 = getLinearDepth(VXz0, vxProjInv);
     float VXlinearZ1 = getLinearDepth(VXz1, vxProjInv);
 
@@ -198,6 +197,9 @@ void computeVolumetricLight(inout vec3 vl, in vec3 translucent, in float dither)
             float lWorldPos = length(sampleWorldPos);
 
             if (lWorldPos > maxDist) break;
+            #if defined NETHER_SMOKE && !defined LPV_FOG && !defined VL
+            if (lWorldPos >= 128.0) break;
+            #endif
 
             float currentSampleIntensityLPV = currentDist / maxDist / sampleCount;
             float currentSampleIntensityVL = currentDist / maxDist / sampleCount;
@@ -234,7 +236,7 @@ void computeVolumetricLight(inout vec3 vl, in vec3 translucent, in float dither)
 
                 //Crepuscular rays
                 #ifdef VC_SHADOWS
-                if (rayPos.y < cloudTop) {
+                if (vlSample != vec3(0.0) && rayPos.y < cloudTop) {
                      vec3 cloudShadowPos = rayPos + (worldLightVec / max(abs(worldLightVec.y), 0.05)) * max(cloudTop - rayPos.y, 0.0);
 
                     float noise = 0.0;
@@ -251,13 +253,12 @@ void computeVolumetricLight(inout vec3 vl, in vec3 translucent, in float dither)
 
             #ifdef LPV_FOG
             if (lpvFogIntensity > 0.0) {
-                vec3 voxelPos = worldToVoxel(sampleWorldPos);
-                     voxelPos /= voxelVolumeSize;
-                     voxelPos = clamp(voxelPos, 0.0, 1.0);
+                float floodfillFade = maxOf(abs(sampleWorldPos) / (voxelVolumeSize * 0.5));
 
-                if (isInsideVoxelVolume(voxelPos)) {
-                    float floodfillFade = maxOf(abs(sampleWorldPos) / (voxelVolumeSize * 0.5));
-                          floodfillFade = clamp(floodfillFade, 0.0, 1.0);
+                if (floodfillFade < 1.0) {
+                    vec3 voxelPos = worldToVoxel(sampleWorldPos);
+                         voxelPos /= voxelVolumeSize;
+                         voxelPos = clamp(voxelPos, 0.0, 1.0);
 
                     vec4 lightVolume = vec4(0.0);
                     if ((frameCounter & 1) == 0) {
@@ -286,7 +287,7 @@ void computeVolumetricLight(inout vec3 vl, in vec3 translucent, in float dither)
             #ifdef NETHER_SMOKE
             if (lWorldPos < 128.0 && rayPos.y > 40.0 && rayPos.y < 255.0) {
                 float fogSample = getNetherFogSample(rayPos * NETHER_SMOKE_FREQUENCY + wind2 * NETHER_SMOKE_SPEED);
-                float fade = clamp(rayPos.y / 40.0, 0.0, 1.0) * (1.0 - clamp(rayPos.y / 255.0, 0.0, 1.0));
+                float fade = 1.0 - rayPos.y / 255.0;
                 vlSample += netherColSqrt * netherColSqrt * netherColSqrt * netherColSqrt * fogSample * (1.0 + fogSample) * 16.0 * fade;
             }
             #endif

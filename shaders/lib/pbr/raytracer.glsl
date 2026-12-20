@@ -31,7 +31,7 @@ float errMult = 1.6;
 vec4 Raytrace(sampler2D depthtex, vec3 viewPos, vec3 normal, float dither, out float border,
               int refinementSteps, float stepSize, float refinementMult, float stepMult) {
     vec3 pos = vec3(0.0);
-    float dist = 0.0;
+    vec3 hitViewPos = vec3(0.0);
 
     #ifdef TAA
     dither = fract(dither + frameCounter * 0.61803398875);
@@ -49,24 +49,22 @@ vec4 Raytrace(sampler2D depthtex, vec3 viewPos, vec3 normal, float dither, out f
         if (pos.x < -0.05 || pos.x > 1.05 || pos.y < -0.05 || pos.y > 1.05) break;
 
         float sampleDepth = texture2D(depthtex, pos.xy).r;
-        vec3 hitViewPos = nvec3(gbufferProjectionInverse * nvec4(vec3(pos.xy, sampleDepth) * 2.0 - 1.0));
+        hitViewPos = nvec3(gbufferProjectionInverse * nvec4(vec3(pos.xy, sampleDepth) * 2.0 - 1.0));
 
         #if REFLECTION_LOD == 1
-        #ifdef VOXY
+        #if defined VOXY && !defined DH_WATER
         if (sampleDepth >= 1.0) {
             sampleDepth = texture2D(vxDepthTexOpaque, pos.xy).r;
             hitViewPos = nvec3(vxProjInv * nvec4(vec3(pos.xy, sampleDepth) * 2.0 - 1.0));
         }
         #endif
-        #ifdef DISTANT_HORIZONS
+        #if defined DISTANT_HORIZONS && !defined VOXY_TRANSLUCENT
         if (sampleDepth >= 1.0) {
             sampleDepth = texture2D(dhDepthTex1, pos.xy).r;
             hitViewPos = nvec3(dhProjectionInverse * nvec4(vec3(pos.xy, sampleDepth) * 2.0 - 1.0));
         }
         #endif
         #endif
-
-        dist = abs(dot(normalize(start - hitViewPos), normal));
 
         float error = length(viewPos - hitViewPos);
         float thickness = length(rayStep) * pow(length(rayOffset), 0.1) * errMult;
@@ -82,6 +80,7 @@ vec4 Raytrace(sampler2D depthtex, vec3 viewPos, vec3 normal, float dither, out f
         viewPos = start + rayOffset;
     }
 
+    float dist = abs(dot(normalize(start - hitViewPos), normal));
     border = cdist(pos.st);
 
     return vec4(pos, dist);

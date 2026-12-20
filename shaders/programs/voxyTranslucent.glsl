@@ -93,7 +93,7 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
         normal = vxModelView[0].xyz;
         break;
     }
-    if ((parameters.face & 1) == 0) {
+    if ((uint(parameters.face) & 1u) == 0u) {
         normal = -normal;
     }
 
@@ -125,7 +125,7 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
 		//Water Light Absorption & Scattering
 		vec4 waterFog = vec4(0.0);
 
-		float oDepth = texture(vxDepthTexTrans, screenPos.xy).r;
+		float oDepth = texture(vxDepthTexOpaque, screenPos.xy).r;
 		vec3 oScreenPos = vec3(gl_FragCoord.xy / vec2(viewWidth, viewHeight), oDepth);
 		vec3 oViewPos = ToNDC(oScreenPos);
 
@@ -197,11 +197,7 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
 	}
 	#endif
 
-    #if !defined SSAO && !defined SS_SHADOWS
-    out0 = albedo;
-    #else
     out0 = vec4(0.0);
-    #endif
     out1 = albedo;
     out2 = albedo;
 }

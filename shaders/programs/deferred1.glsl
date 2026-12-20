@@ -84,7 +84,7 @@ uniform sampler2D dhDepthTex1;
 uniform sampler2D vxDepthTexOpaque, vxDepthTexTrans;
 #endif
 
-#if defined SS_SHADOWS || defined PBR || defined GENERATED_SPECULAR
+#if defined SS_SHADOWS || defined PBR || defined GENERATED_SPECULAR || (defined OVERWORLD && !defined ROUND_SUN_MOON)
 uniform sampler2D colortex3;
 #endif
 
@@ -120,7 +120,7 @@ uniform mat4 vxProj, vxProjInv, vxModelViewInv;
 // Pipeline Options //
 const bool colortex4Clear = false;
 const bool colortex5Clear = false;
-#if defined PBR || defined GENERATED_SPECULAR
+#if (defined PBR || defined GENERATED_SPECULAR) && REFLECTION >= 2 && (defined REFLECTION_SPECULAR || defined GENERATED_SPECULAR)
 const bool colortex0MipmapEnabled = true;
 const bool colortex6MipmapEnabled = true;
 #endif
@@ -159,6 +159,7 @@ vec3 ToWorldVoxy(vec3 viewPos) {
 
 // Includes //
 #include "/lib/util/bayerDithering.glsl"
+#include "/lib/atmosphere/cloudDepth.glsl"
 #include "/lib/util/ToView.glsl"
 #include "/lib/util/ToWorld.glsl"
 #include "/lib/color/lightColor.glsl"
@@ -237,11 +238,8 @@ void main() {
 	//Volumetric Clouds
 	vec4 vc = vec4(0.0);
 
-	#ifdef DISTANT_HORIZONS
-		float cloudDepth = 2.0 * dhFarPlane;
-	#else
-		float cloudDepth = 2.0 * far;
-	#endif
+	float cloudDepthScale = getCloudDepthScale();
+	float cloudDepth = cloudDepthScale;
 
 	float blueNoiseDither = texture2D(noisetex, gl_FragCoord.xy / 512.0).b;
 
@@ -265,65 +263,78 @@ void main() {
 		computeVolumetricAurora(aurora, z0, blueNoiseDither, caveFactor, occlusion, auroraOcclusion);
 	#endif
 
-	//Planar Clouds
-	vec4 pc = vec4(0.0);
-
-	#ifdef PLANAR_CLOUDS
-		drawPlanarClouds(pc, atmosphereColor, worldPos.xyz, viewPos.xyz, VoU, caveFactor, occlusion);
+	#if defined DISTANT_HORIZONS
+		bool isSky = dhZ0 == 1.0 && z0 == 1.0;
+	#elif defined VOXY
+		bool isSky = vxZ0 == 1.0 && z0 == 1.0;
+	#else
+		bool isSky = z0 == 1.0;
 	#endif
 
-	//Sky
-	vec3 skyColor = atmosphereColor * (1.0 + Bayer8(gl_FragCoord.xy) / 64.0);
-
-	#ifndef NETHER
-		float nebulaFactor = 0.0;
-
-		#ifdef ROUND_SUN_MOON
-			drawSunMoon(skyColor, worldPos.xyz, nViewPos, VoU, VoS, VoM, caveFactor, occlusion);
-		#endif
-
-		#if MC_VERSION >= 12104 && defined OVERWORLD
-			VoU *= 1.0 - isPaleGarden;
-		#endif
-
-		if (atmosphereHardMixFactor < 0.75) {
-			#ifdef MILKY_WAY
-				drawMilkyWay(skyColor, worldPos.xyz, VoU, VoM, caveFactor, nebulaFactor, auroraOcclusion);
-			#endif
-
-			#ifdef STARS
-				drawStars(skyColor, worldPos.xyz, VoU, VoM, caveFactor, nebulaFactor, occlusion, STAR_SIZE);
-
-				#ifdef SHOOTING_STARS
-					getShootingStars(skyColor, worldPos.xyz, VoU, VoS);
-				#endif
-			#endif
-
-			#ifdef RAINBOW
-				getRainbow(skyColor, worldPos.xyz, VoU, 1.75, 0.05, caveFactor);
-			#endif
-		}
-
-		#ifdef END_NEBULA
-			drawEndNebula(skyColor, worldPos.xyz, VoU, VoS);
-		#endif
-
-		#ifdef END_STARS
-			drawStars(skyColor, worldPos.xyz, VoU, VoS, 1.0, nebulaFactor, occlusion, STAR_SIZE);
-		#endif
-
+	if (isSky) {
 		//Planar Clouds
+		vec4 pc = vec4(0.0);
+
 		#ifdef PLANAR_CLOUDS
-			skyColor = fmix(skyColor, pc.rgb, pc.a * pc.a);
+			drawPlanarClouds(pc, atmosphereColor, worldPos.xyz, viewPos.xyz, VoU, caveFactor, occlusion);
 		#endif
-	#endif
 
-	skyColor *= 1.0 - blindFactor;
+		//Sky
+		vec3 skyColor = atmosphereColor * (1.0 + Bayer8(gl_FragCoord.xy) / 64.0);
 
-	#if MC_VERSION >= 11900
-		skyColor *= 1.0 - darknessFactor;
-	#endif
+		#ifndef NETHER
+			float nebulaFactor = 0.0;
 
+			#ifdef ROUND_SUN_MOON
+				drawSunMoon(skyColor, worldPos.xyz, nViewPos, VoU, VoS, VoM, caveFactor, occlusion);
+			#elif defined OVERWORLD
+				skyColor += texture2D(colortex3, texCoord).rgb * caveFactor;
+			#endif
+
+			#if MC_VERSION >= 12104 && defined OVERWORLD
+				VoU *= 1.0 - isPaleGarden;
+			#endif
+
+			if (atmosphereHardMixFactor < 0.75) {
+				#ifdef MILKY_WAY
+					drawMilkyWay(skyColor, worldPos.xyz, VoU, VoM, caveFactor, nebulaFactor, auroraOcclusion);
+				#endif
+
+				#ifdef STARS
+					drawStars(skyColor, worldPos.xyz, VoU, VoM, caveFactor, nebulaFactor, occlusion, STAR_SIZE);
+
+					#ifdef SHOOTING_STARS
+						getShootingStars(skyColor, worldPos.xyz, VoU, VoS);
+					#endif
+				#endif
+
+				#ifdef RAINBOW
+					getRainbow(skyColor, worldPos.xyz, VoU, 1.75, 0.05, caveFactor);
+				#endif
+			}
+
+			#ifdef END_NEBULA
+				drawEndNebula(skyColor, worldPos.xyz, VoU, VoS);
+			#endif
+
+			#ifdef END_STARS
+				drawStars(skyColor, worldPos.xyz, VoU, VoS, 1.0, nebulaFactor, occlusion, STAR_SIZE);
+			#endif
+
+			//Planar Clouds
+			#ifdef PLANAR_CLOUDS
+				skyColor = fmix(skyColor, pc.rgb, pc.a * pc.a);
+			#endif
+		#endif
+
+		skyColor *= 1.0 - blindFactor;
+
+		#if MC_VERSION >= 11900
+			skyColor *= 1.0 - darknessFactor;
+		#endif
+
+		color = skyColor;
+	}
 
 	#if defined PBR || defined GENERATED_SPECULAR
 	if (z0 < 1.0) {
@@ -340,32 +351,27 @@ void main() {
 			float skyLightMap = specularData.g * 2.0;
 			vec3 pbrNormal = decodeNormal(normalData.rg);
 			vec3 fresnel3 = texture2D(colortex7, texCoord).rgb * smoothness;
-			getReflection(color, viewPos.xyz, pbrNormal, fresnel3, smoothness, skyLightMap);
+			if (fresnel3 != vec3(0.0)) getReflection(color, viewPos.xyz, pbrNormal, fresnel3, smoothness, skyLightMap);
 		}
 	}
-	#endif
-
-	#if defined DISTANT_HORIZONS
-		if (dhZ0 == 1.0 && z0 == 1.0) color = skyColor;
-	#elif defined VOXY
-		if (vxZ0 == 1.0 && z0 == 1.0) color = skyColor;
-	#else
-		if (z0 == 1.0) color = skyColor;
 	#endif
 
 	//Voxy water
 	vec4 voxyTransparentColor = vec4(0.0);
 
-	#if defined VOXY && defined OVERWORLD
-		voxyTransparentColor = texture2D(colortex7, texCoord);
-
+	#ifdef VOXY
 		float vxZ1 = texture2D(vxDepthTexTrans, texCoord).r;
-		vec4 vxScreenPos1 = vec4(texCoord, vxZ1, 1.0);
-		vec4 vxViewPos1 = vxProjInv * (vxScreenPos1 * 2.0 - 1.0);
-		vxViewPos1 /= vxViewPos1.w;
 
-		voxyTransparentColor.a *= step(-vxViewPos1.z, -viewPos.z);
-		color.rgb = mix(color.rgb, voxyTransparentColor.rgb, clamp(voxyTransparentColor.a, 0.0, 1.0));
+		//The transparent depth starts as a copy of the opaque depth
+		if (vxZ1 < vxZ0) {
+			vec4 vxScreenPos1 = vec4(texCoord, vxZ1, 1.0);
+			vec4 vxViewPos1 = vxProjInv * (vxScreenPos1 * 2.0 - 1.0);
+
+			if (z0 == 1.0 || -vxViewPos1.z / vxViewPos1.w <= -viewPos.z) {
+				voxyTransparentColor = texture2D(colortex7, texCoord);
+				Fog(voxyTransparentColor.rgb, vxViewPos1.xyz / vxViewPos1.w, atmosphereColor, vxZ1);
+			}
+		}
 	#endif
 
 	//Apply fog before the clouds in Overworld
@@ -452,6 +458,15 @@ void main() {
 		}
 	#endif
 
+	#ifdef VOXY
+		if (voxyTransparentColor.a > 0.0) {
+			#if defined MODDED_FOG && defined OVERWORLD
+			if (isSky) color = fmix(color, fogColor, getModdedFogStrength());
+			#endif
+			color.rgb = mix(color.rgb, voxyTransparentColor.rgb, clamp(voxyTransparentColor.a, 0.0, 1.0));
+		}
+	#endif
+
 	//Aurora
 	#ifdef AURORA
 		color += aurora;
@@ -462,12 +477,7 @@ void main() {
 		vc.rgb = pow(vc.rgb, vec3(1.0 / 2.2));
 		vc.rgb = mix(vc.rgb, atmosphereColor, 0.4);
 
-		#ifdef DISTANT_HORIZONS
-			cloudDepth /= (2.0 * dhFarPlane);
-		#else
-			float farPlane = far + vxRenderDistance;
-			cloudDepth /= (2.0 * farPlane);
-		#endif
+		cloudDepth /= cloudDepthScale;
 
 		#if defined MODDED_FOG && defined OVERWORLD // Fog the clouds like the sky
 		vc.rgb = fmix(vc.rgb, fogColor, getModdedFogStrength());
@@ -476,13 +486,7 @@ void main() {
 	#endif
 
 	#if defined MODDED_FOG && defined OVERWORLD // The sky, with its aurora and clouds, lies past any fog end
-	#if defined DISTANT_HORIZONS
-		if (dhZ0 == 1.0 && z0 == 1.0) color = fmix(color, fogColor, getModdedFogStrength());
-	#elif defined VOXY
-		if (vxZ0 == 1.0 && z0 == 1.0) color = fmix(color, fogColor, getModdedFogStrength());
-	#else
-		if (z0 == 1.0) color = fmix(color, fogColor, getModdedFogStrength());
-	#endif
+		if (isSky && voxyTransparentColor.a == 0.0) color = fmix(color, fogColor, getModdedFogStrength());
 	#endif
 
 	/* DRAWBUFFERS:045 */

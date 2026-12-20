@@ -1,3 +1,7 @@
+#if defined VSH && defined IRIS_FEATURE_CUSTOM_IMAGES
+#extension GL_ARB_shader_image_load_store : enable
+#endif
+
 #define SHADOW
 
 // Settings //
@@ -61,10 +65,10 @@ void main() {
 	albedo.rgb *= 1.0 - pow32(albedo.a);
 
 	#ifdef WATER_CAUSTICS
-	if (mat == 10001 && lmCoord.y >= 0.01){
+	if (mat == 10001 && skyLightMap >= 0.01){
 		float caustics = getWaterCaustics(worldPos + cameraPosition);
 		albedo.rgb = vec3(0.3 + caustics * 0.7 * WATER_CAUSTICS_STRENGTH);
-        albedo.rgb *= lmCoord.y;
+        albedo.rgb *= skyLightMap;
 	} else {
 		albedo.rgb *= 1.0 - float(isEyeInWater == 1) * 0.25;
 	}
@@ -92,7 +96,6 @@ flat out int mat;
 #ifdef VX_SUPPORT
 uniform int renderStage;
 
-#extension GL_ARB_shader_image_load_store : enable
 writeonly uniform uimage3D voxel_img;
 #endif
 
@@ -130,7 +133,7 @@ void main() {
 	
     // Voxelization //
 	#ifdef VX_SUPPORT
-    if (gl_VertexID % 4 == 0) updateVoxelMap(int(mc_Entity.x - 10000));
+    if (gl_VertexID % 4 == 0) updateVoxelMap(uint(int(mc_Entity.x) - 10000));
 	#endif
 
 	//Color & Position //

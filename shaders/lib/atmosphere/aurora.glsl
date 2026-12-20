@@ -60,6 +60,8 @@ float AuroraInvLerp(float v, float l, float h) {
 }
 
 void computeVolumetricAurora(inout vec3 aurora, float z, float dither, in float caveFactor, in float occlusion, inout float auroraOcclusion) {
+	if (moonVisibility == 0.0 || wetness == 1.0 || occlusion == 1.0 || caveFactor == 0.0) return;
+
 	vec3 viewPos = ToView(vec3(texCoord, z));
 	vec3 nViewPos = normalize(viewPos);
 	vec3 worldPos = ToWorld(viewPos);

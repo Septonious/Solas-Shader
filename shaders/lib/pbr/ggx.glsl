@@ -25,7 +25,8 @@ float getNoHSquared(float radiusTan, float NoL, float NoV, float VoL) {
     float xDenom = p*p + s*(s - 2.0*p) + NoLVTr*((NoL*radiusCos + NoV)*VoLVTr*VoLVTr
                    + q*(-0.5*(VoLVTr + VoL*radiusCos) - 0.5));
 
-    float twoX1    = 2.0 * xNum / (xDenom*xDenom + xNum*xNum);
+    float denom = xDenom*xDenom + xNum*xNum;
+    float twoX1    = denom > 0.0 ? 2.0 * xNum / denom : 0.0;
     float sinTheta = twoX1 * xDenom;
     float cosTheta = 1.0 - twoX1 * xNum;
 
@@ -37,7 +38,7 @@ float getNoHSquared(float radiusTan, float NoL, float NoV, float VoL) {
     float NoH    = NoV + newNoL;
     float HoH    = 2.0 * newVoL + 2.0;
 
-    return clamp(NoH * NoH / HoH, 0.0, 1.0);
+    return HoH > 0.0 ? clamp(NoH * NoH / HoH, 0.0, 1.0) : 0.0;
 }
 
 float GGXTrowbridgeReitz(float NoHsqr, float alpha2) {
@@ -88,6 +89,7 @@ vec3 getSpecularHighlight(vec3 normal, vec3 viewPos, float smoothness, float met
     #endif
 
     float NoL = clamp(dot(normal, lightDir), 0.0, 1.0);
+    if (NoL == 0.0) return vec3(0.0);
     float NoV = max(dot(normal, viewDir),  0.001);
     float VoL = dot(lightDir, viewDir);
 
@@ -100,6 +102,7 @@ vec3 getSpecularHighlight(vec3 normal, vec3 viewPos, float smoothness, float met
     float D = GGXTrowbridgeReitz(NoHsqr, alpha2);
     float G = SmithGGXCorrelated(max(NoL, 0.001), NoV, roughness);
 
+    if (lightDir == -viewDir) return vec3(0.0);
     vec3 halfVec = normalize(lightDir + viewDir);
     float HoL    = clamp(dot(halfVec, lightDir), 0.0, 1.0);
     vec3  F0     = resolveF0(f0, metalness, albedoColor);

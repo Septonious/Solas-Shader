@@ -52,7 +52,9 @@ uniform sampler2D depthtex1;
 
 #ifdef BLOOM
 uniform sampler2D colortex1;
+#endif
 
+#ifdef DOF
 uniform mat4 gbufferProjectionInverse;
 #endif
 
@@ -66,7 +68,6 @@ uniform mat4 gbufferModelView;
 
 // Pipeline Options //
 const bool colortex0MipmapEnabled = true;
-const bool colortex1MipmapEnabled = true;
 const bool colortex2Clear = false;
 
 // Global Variables //

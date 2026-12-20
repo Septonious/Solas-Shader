@@ -75,14 +75,14 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
         normal = vxModelView[0].xyz;
         break;
     }
-    if ((parameters.face & 1) == 0) {
+    if ((uint(parameters.face) & 1u) == 0u) {
         normal = -normal;
     }
 
     vec3 newNormal = normal;
 
     int mat = int(parameters.customId);
-	float leaves = float(mat == 10314);
+	float leaves = float(mat == 10314 || mat == 10320 || mat == 10321);
 	float saplings = float(mat == 10317);
 	float foliage = float(mat >= 10304 && mat <= 10319 || mat >= 10035 && mat <= 10040) * (1.0 - leaves) * (1.0 - saplings);
 	float subsurface = leaves + foliage * 0.6 + saplings * 0.4;

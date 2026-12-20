@@ -28,16 +28,15 @@ uniform mat4 gbufferProjectionInverse;
 
 // Main //
 void main() {
-    vec4 color = texture2D(colortex0, texCoord);
+    vec2 colorCoord = texCoord;
 
     #ifdef REFRACTION
     float z0 = texture2D(depthtex0, texCoord).r;
-    float z1 = texture2D(depthtex1, texCoord).r;
 
-    if (z1 > z0) {
+    if (z0 > 0.56 && z0 < 1.0 && texture2D(depthtex1, texCoord).r > z0) {
         vec3 distort = texture2D(colortex3, texCoord).rgb;
 
-        if (distort.xy != vec2(0.0)) {
+        if (distort.b > 0.79 && distort.b < 0.81 && distort.xy != vec2(0.0)) {
             vec3 viewPos = ToView(vec3(texCoord, z0));
             float fovScale = gbufferProjection[1][1] / 1.37;
 
@@ -46,19 +45,16 @@ void main() {
 
             vec2 newCoord = clamp(texCoord + distort.xy, 0.0, 1.0);
             float distortMask = texture2D(colortex3, newCoord).b;
-            float water = float(distortMask > 0.79 && distortMask < 0.81);
 
-            if (water > 0.0 && z0 > 0.56) {
-                z0 = texture2D(depthtex0, newCoord).r;
-                z1 = texture2D(depthtex1, newCoord).r;
-                color.rgb = texture2D(colortex0, newCoord).rgb;
+            if (distortMask > 0.79 && distortMask < 0.81) {
+                colorCoord = newCoord;
             }
         }
     }
     #endif
 
     /* DRAWBUFFERS:0 */
-    gl_FragData[0] = color;
+    gl_FragData[0] = texture2D(colortex0, colorCoord);
 }
 
 #endif

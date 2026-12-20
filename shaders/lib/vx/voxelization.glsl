@@ -9,9 +9,7 @@ vec3 voxelToWorld(vec3 voxelPos) {
 }
 
 bool isInsideVoxelVolume(vec3 voxelPos) {
-	voxelPos /= voxelVolumeSize;
-
-	return clamp(voxelPos, 0.0, 1.0) == voxelPos;
+	return all(greaterThanEqual(voxelPos, vec3(0.0))) && all(lessThan(voxelPos, voxelVolumeSize));
 }
 
 #ifdef SHADOW
@@ -22,13 +20,13 @@ void updateVoxelMap(uint id) {
 	vec3 voxelPos = worldToVoxel(shadowPos);
 
 	#ifndef SHADOW_COLORWHEEL
-		bool doVoxelization = id != 1 && any(equal(ivec4(renderStage), ivec4(MC_RENDER_STAGE_TERRAIN_SOLID, MC_RENDER_STAGE_TERRAIN_TRANSLUCENT, MC_RENDER_STAGE_TERRAIN_CUTOUT, MC_RENDER_STAGE_TERRAIN_CUTOUT_MIPPED)));
+		bool doVoxelization = id != 1u && any(equal(ivec4(renderStage), ivec4(MC_RENDER_STAGE_TERRAIN_SOLID, MC_RENDER_STAGE_TERRAIN_TRANSLUCENT, MC_RENDER_STAGE_TERRAIN_CUTOUT, MC_RENDER_STAGE_TERRAIN_CUTOUT_MIPPED)));
 	#else
 		bool doVoxelization = true;
 	#endif
 
 	if (doVoxelization && isInsideVoxelVolume(voxelPos)) {
-		imageStore(voxel_img, ivec3(voxelPos), uvec4(max(id - 1, 1), uvec3(0u)));
+		imageStore(voxel_img, ivec3(voxelPos), uvec4(max(id - 1u, 1u), uvec3(0u)));
 	}
 }
 #endif

@@ -1,4 +1,4 @@
-#version 430 compatibility
+#version 130
 
 #define NETHER
 #define VSH

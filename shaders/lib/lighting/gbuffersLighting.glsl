@@ -36,7 +36,7 @@ void gbuffersLighting(in vec4 color, inout vec4 albedo, in vec3 screenPos, in ve
 
     vec3 voxelLighting = vec3(0.0);
 
-    if (floodfillFade > 0 && emission == 0.0) {
+    if (floodfillFade > 0.0 && floodfillFade < 1.0 && emission == 0.0) {
         vec3 voxelSamplePos = voxelPos + worldNormal;
              voxelSamplePos /= voxelVolumeSize;
              voxelSamplePos = clamp(voxelSamplePos, 0.0, 1.0);
@@ -186,7 +186,7 @@ void gbuffersLighting(in vec4 color, inout vec4 albedo, in vec3 screenPos, in ve
 
     float cloudTop = height + thickness * scale * 1.18;
 
-    if (worldPos.y + cameraPosition.y < cloudTop) {
+    if (shadow != vec3(0.0) && worldPos.y + cameraPosition.y < cloudTop) {
         float time = (timeAngle + float(worldDay % 100 + 5)) * 1200.0;
         vec2 wind = vec2(time * speed * 0.005, sin(time * speed * 0.1) * 0.01) * speed * 0.05;
 
@@ -285,9 +285,10 @@ void gbuffersLighting(in vec4 color, inout vec4 albedo, in vec3 screenPos, in ve
     #elif defined END
     vec3 sceneLighting = fmix(endAmbientCol, endLightCol, shadow) * 0.25;
     #ifdef END_FLASHES
-    vec3 worldEndFlashPosition = mat3(gbufferModelViewInverse) * endFlashPosition;
-    float endFlashDirection = clamp(dot(normalize(ToWorld(endFlashPosition * 100000000.0)), worldNormal), 0.0, 1.0);
-    sceneLighting = fmix(sceneLighting, endFlashCol, 0.125 * endFlashDirection * endFlashDirection * endFlashIntensity);
+    if (endFlashIntensity > 0.0 && endFlashPosition != vec3(0.0)) {
+        float endFlashDirection = clamp(dot(normalize(ToWorld(endFlashPosition * 100000000.0)), worldNormal), 0.0, 1.0);
+        sceneLighting = fmix(sceneLighting, endFlashCol, 0.125 * endFlashDirection * endFlashDirection * endFlashIntensity);
+    }
     #endif
     #elif defined NETHER
     vec3 sceneLighting = pow(netherColSqrt, vec3(0.75)) * 0.025;

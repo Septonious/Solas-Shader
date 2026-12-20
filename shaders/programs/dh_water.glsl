@@ -55,7 +55,7 @@ uniform ivec2 eyeBrightnessSmooth;
 uniform vec3 cameraPosition;
 uniform vec4 lightningBoltPosition;
 
-uniform sampler2D texture, noisetex;
+uniform sampler2D noisetex;
 uniform sampler2D depthtex1;
 uniform sampler2D dhDepthTex1;
 uniform sampler2D gaux1;
@@ -72,8 +72,8 @@ uniform mat4 shadowProjection;
 uniform mat4 shadowModelView;
 
 // Global Variables //
-mat4 gbufferProjection = dhProjection;
-mat4 gbufferProjectionInverse = dhProjectionInverse;
+uniform mat4 gbufferProjection;
+uniform mat4 gbufferProjectionInverse;
 
 #if defined OVERWORLD
 const vec2 sunRotationData = vec2(cos(sunPathRotation * 0.01745329251994), -sin(sunPathRotation * 0.01745329251994));
@@ -100,6 +100,7 @@ vec3 lightVec = sunVec * ((timeAngle < 0.5325 || timeAngle > 0.9675) ? 1.0 : -1.
 
 // Includes //
 #include "/lib/util/bayerDithering.glsl"
+#include "/lib/atmosphere/cloudDepth.glsl"
 #include "/lib/util/transformMacros.glsl"
 #include "/lib/util/ToNDC.glsl"
 #include "/lib/util/ToScreen.glsl"
@@ -147,7 +148,27 @@ void main() {
 
     vec2 lightmap = clamp(lmCoord, vec2(0.0), vec2(1.0));
     vec3 newNormal = normal;
-    vec3 viewPos = ToNDC(screenPos);
+    vec3 viewPos = ToNDC(screenPos, dhProjectionInverse);
+
+	float dither = Bayer8(gl_FragCoord.xy);
+	float viewLength = length(viewPos);
+	float minDist = (dither - 1.0) * 16.0 + far;
+	if (viewLength < minDist) {
+		discard;
+	}
+
+	//Volumetric Clouds Blending
+	float cloudBlendOpacity = 1.0;
+
+	#ifdef VOLUMETRIC_CLOUDS
+	float cloudDepth = texture2D(gaux2, screenPos.xy).r * getCloudDepthScale();
+	cloudBlendOpacity = step(viewLength, cloudDepth);
+
+	if (cloudBlendOpacity == 0) {
+		discard;
+	}
+	#endif
+
     vec3 worldPos = ToWorld(viewPos);
 	vec3 nViewPos = normalize(viewPos);
 	vec2 refraction = vec2(0.0);
@@ -165,7 +186,7 @@ void main() {
 
 		float oDepth = texture2D(dhDepthTex1, screenPos.xy).r;
 		vec3 oScreenPos = vec3(gl_FragCoord.xy / vec2(viewWidth, viewHeight), oDepth);
-		vec3 oViewPos = ToNDC(oScreenPos);
+		vec3 oViewPos = ToNDC(oScreenPos, dhProjectionInverse);
 
 		vec3 colorMult = vec3(1.0);
 		waterFog = getWaterFog(colorMult, viewPos - oViewPos);
@@ -175,25 +196,6 @@ void main() {
 		albedo.a = min(0.1 + 3.0 * WATER_A * waterFog.a * (0.75 - float(isEyeInWater == 1) * 0.25), 0.8);
 		#endif
 	}
-
-	float dither = Bayer8(gl_FragCoord.xy);
-	float viewLength = length(viewPos);
-	float minDist = (dither - 1.0) * 16.0 + far;
-	if (viewLength < minDist) {
-		discard;
-	}
-
-	//Volumetric Clouds Blending
-	float cloudBlendOpacity = 1.0;
-
-	#ifdef VOLUMETRIC_CLOUDS
-	float cloudDepth = texture2D(gaux2, screenPos.xy).r * dhFarPlane;
-	cloudBlendOpacity = step(length(viewPos), cloudDepth);
-
-	if (cloudBlendOpacity == 0) {
-		discard;
-	}
-	#endif
 
 	//Water Normals
 	float fresnel = clamp(1.0 + dot(normalize(normal), nViewPos), 0.0, 1.0);

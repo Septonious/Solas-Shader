@@ -85,12 +85,7 @@ float CloudCombineDefault(float noiseBase, float noiseCoverage, float amount, fl
 	return noise;
 }
 
-float CloudShadowSample(vec2 coord, vec2 wind, float sampleAltitude, float amount, float density) {
-	coord *= 0.0025;
-
-	vec2 baseCoord = coord * 0.5 + wind * 2.0;
-
-	float noiseBase = cloudSampleBase(baseCoord);
+float CloudShadowSample(float noiseBase, float sampleAltitude, float amount, float density) {
 	float noiseCoverage = CloudCoverageDefault(sampleAltitude, amount);
 	      noiseCoverage += CloudVerticalCoverage(sampleAltitude, noiseBase);
 
@@ -101,10 +96,14 @@ float CloudShadowSample(vec2 coord, vec2 wind, float sampleAltitude, float amoun
 }
 
 void getCloudShadow(vec2 coord, vec2 wind, float amount, float density, inout float noise) {
-	float lowerCloud = CloudShadowSample(coord, wind, 0.20, amount, density);
-	float midCloud = CloudShadowSample(coord, wind, 0.45, amount, density);
-	float upperCloud = CloudShadowSample(coord, wind, 0.70, amount, density);
-	float topCloud = CloudShadowSample(coord, wind, 0.88, amount, density);
+	coord *= 0.0025;
+	vec2 baseCoord = coord * 0.5 + wind * 2.0;
+	float noiseBase = cloudSampleBase(baseCoord);
+
+	float lowerCloud = CloudShadowSample(noiseBase, 0.20, amount, density);
+	float midCloud = CloudShadowSample(noiseBase, 0.45, amount, density);
+	float upperCloud = CloudShadowSample(noiseBase, 0.70, amount, density);
+	float topCloud = CloudShadowSample(noiseBase, 0.88, amount, density);
 
 	noise = lowerCloud * 0.18 + midCloud * 0.34 + upperCloud * 0.32 + topCloud * 0.16;
 

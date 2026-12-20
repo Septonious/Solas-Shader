@@ -4,9 +4,9 @@ void getMaterials(out float smoothness, out float metalness, out float f0, inout
     vec3 normalMap = vec3(0.0, 0.0, 1.0);
 
     #if MATERIAL_FORMAT == 0
-    #ifdef PARALLAX
-    vec4 specularMap = texture2DGradARB(specular, newCoord, dcdx, dcdy);
-    normalMap = texture2DGradARB(normals, newCoord, dcdx, dcdy).xyz * 2.0 - 1.0;
+    #if defined PARALLAX && defined GBUFFERS_TERRAIN
+    vec4 specularMap = textureGrad(specular, newCoord, dcdx, dcdy);
+    normalMap = textureGrad(normals, newCoord, dcdx, dcdy).xyz * 2.0 - 1.0;
     #else
     vec4 specularMap = texture2D(specular, texCoord);
     normalMap = texture2D(normals, texCoord).xyz * 2.0 - 1.0;
@@ -25,9 +25,9 @@ void getMaterials(out float smoothness, out float metalness, out float f0, inout
     #endif
 
     #if MATERIAL_FORMAT == 1
-    #ifdef PARALLAX
-    vec4 specularMap = texture2DGradARB(specular, newCoord, dcdx, dcdy);
-    vec4 normalTex = texture2DGradARB(normals, newCoord, dcdx, dcdy);
+    #if defined PARALLAX && defined GBUFFERS_TERRAIN
+    vec4 specularMap = textureGrad(specular, newCoord, dcdx, dcdy);
+    vec4 normalTex = textureGrad(normals, newCoord, dcdx, dcdy);
     #else
     vec4 specularMap = texture2D(specular, texCoord);
     vec4 normalTex = texture2D(normals, texCoord);
@@ -66,12 +66,15 @@ void getMaterials(out float smoothness, out float metalness, out float f0, inout
     vec2 mipx = dcdx * atlasSize;
     vec2 mipy = dcdy * atlasSize;
     float delta = max(dot(mipx, mipx), dot(mipy, mipy));
-    float miplevel = max(0.25 * log2(delta), 0.0);
+    float miplevel = 0.25 * log2(max(delta, 1.0));
     normalMap = normalize(mix(vec3(0.0, 0.0, 1.0), normalMap, 1.0 / exp2(miplevel)));
     #endif
 
     if ((normalMap.x > -0.999 || normalMap.y > -0.999) && newNormal == newNormal) {
-        newNormal = clamp(normalize(normalMap * tbnMatrix), vec3(-1.0), vec3(1.0));
+        vec3 mappedNormal = normalMap * tbnMatrix;
+        if (dot(mappedNormal, mappedNormal) > 0.0) {
+            newNormal = clamp(normalize(mappedNormal), vec3(-1.0), vec3(1.0));
+        }
     }
 }
 

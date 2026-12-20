@@ -34,7 +34,7 @@ vec3 getWavingBlocks(vec3 worldPos, float istopv, float skyLightMap) {
         vec3 pos = worldPos + cameraPosition;
 
         #ifdef WAVING_PLANTS
-        if (istopv > 0.9 && (mc_Entity.x == 10304 || (mc_Entity.x >= 10035 && mc_Entity.x <= 10040))) { // Grass and flowers
+        if (istopv > 0.9 && (mc_Entity.x == 10304 || mc_Entity.x == 10321 || (mc_Entity.x >= 10035 && mc_Entity.x <= 10040))) { // Grass and flowers
             wave += calculateMovement(worldPos, 0.35, 1.0, vec2(0.125, 0.03));
         } else if ((mc_Entity.x == 10305 || mc_Entity.x == 10307 || mc_Entity.x == 10309 || mc_Entity.x == 10311 || mc_Entity.x == 10318) && (istopv > 0.9 || fract(pos.y + 0.005) > 0.01) || mc_Entity.x == 10306 || mc_Entity.x == 10308 || mc_Entity.x == 10310 || mc_Entity.x == 10312 || mc_Entity.x == 10319) { // Large Flowers (real big)
             wave += calculateMovement(worldPos, 0.35, 0.95, vec2(0.15, 0.06));

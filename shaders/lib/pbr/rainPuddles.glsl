@@ -4,9 +4,9 @@ float GetPuddles(vec3 worldPos, vec2 coord, float skylight, float NoU, float wet
     vec3 noisePos = (worldPos + cameraPosition) * 0.005;
 
     #ifdef PBR
-    float height = texture2DGradARB(normals, coord, dcdx, dcdy).a;
+    float height = textureGrad(normals, coord, dcdx, dcdy).a;
           height = mix(1.0, height, PARALLAX_DEPTH);
-          height = smoothstep(1.0, 0.95, height) * 0.1 - 0.05;
+          height = smoothstep(-1.0, -0.95, -height) * 0.1 - 0.05;
           noisePos += height;
     #endif
     float noise = texture2D(noisetex, noisePos.xz * 0.500).g * 0.3;

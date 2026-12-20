@@ -29,23 +29,20 @@ uniform vec3 previousCameraPosition;
 
 uniform float frameTimeCounter;
 
-ivec3[6] offsets = ivec3[6](
-	ivec3( 1,  0,  0),
-	ivec3( 0,  1,  0),
-	ivec3( 0,  0,  1),
-	ivec3(-1,  0,  0),
-	ivec3( 0, -1,  0),
-	ivec3( 0,  0, -1)
-);
-
 vec3 getFloodfill(sampler3D image, ivec3 previousPos) {
+	ivec3 size = textureSize(image, 0);
+	if (any(lessThan(previousPos, ivec3(0))) || any(greaterThanEqual(previousPos, size))) return vec3(0.0);
+
+	ivec3 upper = min(previousPos + 1, size - 1);
+	ivec3 lower = max(previousPos - 1, 0);
+
 	vec3 light = texelFetch(image, previousPos, 0).rgb;
-		 light += texelFetch(image, clamp(previousPos + offsets[0], 0, VOXEL_VOLUME_SIZE - 1), 0).rgb;
-		 light += texelFetch(image, clamp(previousPos + offsets[1], 0, VOXEL_VOLUME_SIZE - 1), 0).rgb;
-		 light += texelFetch(image, clamp(previousPos + offsets[2], 0, VOXEL_VOLUME_SIZE - 1), 0).rgb;
-		 light += texelFetch(image, clamp(previousPos + offsets[3], 0, VOXEL_VOLUME_SIZE - 1), 0).rgb;
-		 light += texelFetch(image, clamp(previousPos + offsets[4], 0, VOXEL_VOLUME_SIZE - 1), 0).rgb;
-		 light += texelFetch(image, clamp(previousPos + offsets[5], 0, VOXEL_VOLUME_SIZE - 1), 0).rgb;
+		 light += texelFetch(image, ivec3(upper.x, previousPos.yz), 0).rgb;
+		 light += texelFetch(image, ivec3(previousPos.x, upper.y, previousPos.z), 0).rgb;
+		 light += texelFetch(image, ivec3(previousPos.xy, upper.z), 0).rgb;
+		 light += texelFetch(image, ivec3(lower.x, previousPos.yz), 0).rgb;
+		 light += texelFetch(image, ivec3(previousPos.x, lower.y, previousPos.z), 0).rgb;
+		 light += texelFetch(image, ivec3(previousPos.xy, lower.z), 0).rgb;
 	return light / 7.01;
 }
 
@@ -56,10 +53,10 @@ vec3 getFloodfill(sampler3D image, ivec3 previousPos) {
 //Program//
 void main() {
 	ivec3 pos = ivec3(gl_GlobalInvocationID);
-	ivec3 previousPos = ivec3(vec3(pos) - floor(previousCameraPosition) + floor(cameraPosition));
+	ivec3 previousPos = pos + ivec3(floor(cameraPosition)) - ivec3(floor(previousCameraPosition));
 	uint voxel = texelFetch(voxelSampler, pos, 0).r;
 	vec3 light = vec3(0.0);
-	bool doFloodfill = voxel == 0 || (voxel >= 200 && voxel <= 216) || voxel == 1;
+	bool doFloodfill = voxel <= 1u || (voxel >= 200u && voxel <= 216u);
 
 	if ((frameCounter & 1) == 0) {
 		if (doFloodfill) {
@@ -71,17 +68,17 @@ void main() {
 		}
 	}
 
-	if (voxel >= 200 && voxel <= 216) {
+	if (voxel >= 200u && voxel <= 216u) {
 		vec3 tint = blocklightTintArray[min(voxel - 200u, blocklightTintArray.length() - 1u)];
 		light *= pow(tint, vec3(FLOODFILL_RADIUS));
 	}
 
-	if (!doFloodfill) {
+	if (!doFloodfill && voxel < 200u) {
 		vec3 color = getBlocklightColor(int(voxel) + 1);
 		light = pow(color, vec3(FLOODFILL_RADIUS));
 
 		#ifdef OVERWORLD
-		if (voxel >= 34 && voxel <= 39) {
+		if (voxel >= 34u && voxel <= 39u) {
 			light *= 1.0 - wetness;
 		}
 		#endif

@@ -1,11 +1,12 @@
 vec4 getWaterFog(inout vec3 colorMult, vec3 viewPos) {
-	float absorption = length(viewPos) * 0.01 * WATER_FOG_DENSITY;
+	float viewDistance = length(viewPos);
+	float absorption = viewDistance * 0.01 * WATER_FOG_DENSITY;
 		  absorption = 1.0 - exp(WATER_FOG_EXPONENT * 2.0 * absorption);
 	colorMult.r *= 1.0 - absorption;
 	colorMult.g *= 1.0 - absorption * absorption * 0.5;
 	colorMult *= 1.0 - absorption * absorption * absorption * 0.5;
 
-	float fog = length(viewPos) * 0.005 * WATER_FOG_DENSITY;
+	float fog = viewDistance * 0.005 * WATER_FOG_DENSITY;
 		  fog = 1.0 - exp(WATER_FOG_EXPONENT * fog);
 
 	vec3 waterFogColor = waterColor;
@@ -16,7 +17,7 @@ vec4 getWaterFog(inout vec3 colorMult, vec3 viewPos) {
 	if (isEyeInWater == 1) {
 		waterFogColor *= 0.05 + sunVisibility * 0.35;
 
-		if (caveFactor > 0.0) {
+		if (caveFactor > 0.0 && viewDistance > 0.0) {
 			vec3 lightVec = sunVec * ((timeAngle < 0.5325 || timeAngle > 0.9675) ? 1.0 : -1.0);
 
 			float VoL = dot(normalize(viewPos), lightVec);

@@ -16,6 +16,7 @@ vec3 computeScreenSpaceShadows(vec3 viewPos, vec3 lightVector, sampler2D depthte
 		vec3 tracePos = viewPos + lightVector * traceStep;
 
 		vec4 pos = projection * vec4(tracePos, 1.0);
+		if (pos.w == 0.0) break;
                 pos = pos / pos.w * 0.5 + 0.5;
 
 		if (pos.x < 0.0 || pos.x > 1.0 || pos.y < 0.0 || pos.y > 1.0) break;
@@ -32,7 +33,7 @@ vec3 computeScreenSpaceShadows(vec3 viewPos, vec3 lightVector, sampler2D depthte
 		}
 		#endif
 
-		shadow *= 1.0 - smoothstep(0.0, 0.5, zDelta) * smoothstep(thickness + 1.0, thickness, zDelta);
+		shadow *= 1.0 - smoothstep(0.0, 0.5, zDelta) * smoothstep(-thickness - 1.0, -thickness, -zDelta);
 		thickness += 0.5;
 	}
 

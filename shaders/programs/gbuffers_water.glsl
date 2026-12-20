@@ -105,6 +105,7 @@ vec3 lightVec = sunVec * ((timeAngle < 0.5325 || timeAngle > 0.9675) ? 1.0 : -1.
 
 // Includes //
 #include "/lib/util/bayerDithering.glsl"
+#include "/lib/atmosphere/cloudDepth.glsl"
 #include "/lib/util/transformMacros.glsl"
 #include "/lib/util/ToNDC.glsl"
 #include "/lib/util/ToScreen.glsl"
@@ -187,6 +188,18 @@ void main() {
 		vec3 oScreenPos = vec3(gl_FragCoord.xy / vec2(viewWidth, viewHeight), oDepth);
 		vec3 oViewPos = ToNDC(oScreenPos);
 
+		#if defined DISTANT_HORIZONS || defined VOXY
+		if (oDepth == 1.0) {
+			#ifdef DISTANT_HORIZONS
+			float lodDepth = texture2D(dhDepthTex1, screenPos.xy).r;
+			if (lodDepth < 1.0) oViewPos = ToNDC(vec3(screenPos.xy, lodDepth), dhProjectionInverse);
+			#else
+			float lodDepth = texture2D(vxDepthTexOpaque, screenPos.xy).r;
+			if (lodDepth < 1.0) oViewPos = ToNDC(vec3(screenPos.xy, lodDepth), vxProjInv);
+			#endif
+		}
+		#endif
+
 		vec3 colorMult = vec3(1.0);
 		waterFog = getWaterFog(colorMult, viewPos - oViewPos);
 
@@ -209,12 +222,7 @@ void main() {
 
 	#ifdef VOLUMETRIC_CLOUDS
 	if (water > 0.5) {
-		#ifndef DISTANT_HORIZONS
-		float farPlane = far + vxRenderDistance;
-		float cloudDepth = texture2D(gaux2, screenPos.xy).r * (farPlane * 2.0);
-		#else
-		float cloudDepth = texture2D(gaux2, screenPos.xy).r * dhFarPlane;
-		#endif
+		float cloudDepth = texture2D(gaux2, screenPos.xy).r * getCloudDepthScale();
 		cloudBlendOpacity = step(length(viewPos), cloudDepth);
 
 		if (cloudBlendOpacity == 0) {

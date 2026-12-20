@@ -85,7 +85,12 @@ vec4 TemporalAA(inout vec3 color, float tempData, float z1) {
 	vec2 view = vec2(viewWidth, viewHeight);
 	vec3 coord = vec3(texCoord, z1);
 	vec2 prvCoord = Reprojection(coord);
-	
+	bool outside = prvCoord.x <= 0.0 || prvCoord.x >= 1.0 || prvCoord.y <= 0.0 || prvCoord.y >= 1.0;
+
+	#if !defined MOTION_BLUR && !defined FXAA
+	if (outside) return vec4(tempData, color);
+	#endif
+
 	vec3 tempColor = textureCatmullRom(colortex2, prvCoord, view);
 
 	if (tempColor == vec3(0.0)) {
@@ -93,15 +98,15 @@ vec4 TemporalAA(inout vec3 color, float tempData, float z1) {
 		return vec4(tempData, color);
 	}
 
+	#if defined MOTION_BLUR || defined FXAA
+	if (outside) return vec4(tempData, color);
+	#endif
+
 	tempColor = NeighbourhoodClipping(color, tempColor, 1.0 / view);
 
 	vec2 velocity = (texCoord - prvCoord.xy) * view;
-	float blendFactor = float(
-		prvCoord.x > 0.0 && prvCoord.x < 1.0 &&
-		prvCoord.y > 0.0 && prvCoord.y < 1.0
-	);
-	blendFactor *= exp(-length(velocity)) * 0.3 + 0.6;
-	
+	float blendFactor = exp(-length(velocity)) * 0.3 + 0.6;
+
 	color = mix(color, tempColor, blendFactor);
 
 	return vec4(tempData, color);

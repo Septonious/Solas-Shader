@@ -21,8 +21,8 @@ float getSpiralWarping(vec2 coord, float gravityLens){
 float endFlashIntensitySqrt = sqrt(endFlashIntensity);
 
 vec4 getSupernovaAtPos(in vec3 flashPos, in vec3 worldPos) {
-    vec2 flashCoord = flashPos.xz / (flashPos.y + length(flashPos));
-    vec2 blackHoleCoord = worldPos.xz / (length(worldPos) + worldPos.y) - flashCoord;
+    vec2 flashCoord = flashPos.xz / max(flashPos.y + length(flashPos), 0.000001);
+    vec2 blackHoleCoord = worldPos.xz / max(length(worldPos) + worldPos.y, 0.000001) - flashCoord;
 
     float nebulaNoise = 0.0;
     float nebulaColorMixer = 0.0;
@@ -58,7 +58,7 @@ void drawEndNebula(inout vec3 color, in vec3 worldPos, in float VoU, in float Vo
 
     vec3 wSunVec = mat3(gbufferModelViewInverse) * sunVec;
     vec2 sunCoord = wSunVec.xz / (wSunVec.y + length(wSunVec));
-    vec2 blackHoleCoord = worldPos.xz / (length(worldPos) + worldPos.y) - sunCoord;
+    vec2 blackHoleCoord = worldPos.xz / max(length(worldPos) + worldPos.y, 0.000001) - sunCoord;
     blackHoleCoord.y -= blackHoleCoord.x * END_ANGLE;
     #ifdef END_67
     if (frameCounter < 500) {
@@ -104,12 +104,14 @@ void drawEndNebula(inout vec3 color, in vec3 worldPos, in float VoU, in float Vo
 
     //Supernova in 1.21.8
     #if MC_VERSION >= 12100 && defined END_FLASHES
-    vec4 supernova = getSupernovaAtPos(mat3(gbufferModelViewInverse) * endFlashPosition, worldPos);
+    if (endFlashIntensity > 0.0 && endFlashPosition != vec3(0.0)) {
+        vec4 supernova = getSupernovaAtPos(mat3(gbufferModelViewInverse) * endFlashPosition, worldPos);
 
-    vec3 supernovaNebula = fmix(normalize(endFlashCol), normalize(vec3(1.0, 1.8, 3.2)), supernova.y) * 4.0 * supernova.x * supernova.x * supernova.z;
-         supernovaNebula *= length(supernovaNebula);
-    color += pow32(supernova.a * supernova.a) * endLightColSqrt * endFlashIntensity * 4.0;
-    color += supernovaNebula * endFlashIntensitySqrt * END_FLASH_BRIGHTNESS;
+        vec3 supernovaNebula = fmix(normalize(endFlashCol), normalize(vec3(1.0, 1.8, 3.2)), supernova.y) * 4.0 * supernova.x * supernova.x * supernova.z;
+             supernovaNebula *= length(supernovaNebula);
+        color += pow32(supernova.a * supernova.a) * endLightColSqrt * endFlashIntensity * 4.0;
+        color += supernovaNebula * endFlashIntensitySqrt * END_FLASH_BRIGHTNESS;
+    }
     #endif
 
     //Black Hole

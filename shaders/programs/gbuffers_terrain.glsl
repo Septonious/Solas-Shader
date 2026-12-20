@@ -183,11 +183,11 @@ void main() {
     vec3 viewPos = ToNDC(screenPos);
     vec3 worldPos = ToWorld(viewPos);
 
-	float leaves = float(mat == 10314);
+	float leaves = float(mat == 10314 || mat == 10320 || mat == 10321);
 	float saplings = float(mat == 10317);
 	float foliage = float(mat >= 10304 && mat <= 10319 || mat >= 10035 && mat <= 10040) * (1.0 - leaves) * (1.0 - saplings);
 	float subsurface = leaves + foliage * 0.6 + saplings * 0.4;
-    float emission = 0.0, smoothness = 0.0, metalness = 0.0, f0 = 0.0, ao = 1.0, porosity = 0.5, parallaxShadow = 0.0;
+    float emission = 0.0, smoothness = 0.0, metalness = 0.0, f0 = 0.0, ao = 1.0, porosity = 0.5, parallaxShadow = 1.0;
     vec3 fresnel3 = vec3(0.0);
 
 	#if defined GENERATED_NORMALS || defined PARALLAX || defined PBR || defined RAIN_PUDDLES
@@ -200,7 +200,7 @@ void main() {
 	
 	#ifdef PARALLAX
 	newCoord = getParallaxCoord(texCoord, parallaxFade, surfaceDepth);
-	albedo = texture2DGradARB(gtexture, newCoord, dcdx, dcdy) * vec4(color.rgb, 1.0);
+	albedo = textureGrad(gtexture, newCoord, dcdx, dcdy) * vec4(color.rgb, 1.0);
 	#endif
 	#endif
 
@@ -266,7 +266,7 @@ void main() {
 
 			vec3 puddleNormal = GetPuddleNormal(worldPos, viewPos, tbnMatrix);
 			newNormal = normalize(
-				fmix(newNormal, puddleNormal, puddles * sqrt(1.0 - porosity) * wetness)
+				fmix(newNormal, puddleNormal, puddles * sqrt(max(1.0 - porosity, 0.0)) * wetness)
 			);
 		}
 	}

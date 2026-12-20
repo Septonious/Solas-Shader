@@ -12,7 +12,7 @@ void drawMilkyWay(inout vec3 color, in vec3 worldPos, in float VoU, in float VoM
         vec2 nebulaPlaneCoord = worldPos.xz / (length(worldPos.y) + length(vec3(worldPos.x, worldPos.y, worldPos.z)));
                 nebulaPlaneCoord += frameTimeCounter * 0.001;
                 nebulaPlaneCoord += cameraPosition.xz * 0.00001;
-        float nebulaHeightFactor = max(1.0 - sqrt(nWorldPos.y), 0.0);
+        float nebulaHeightFactor = max(1.0 - sqrt(max(nWorldPos.y, 0.0)), 0.0);
         float baseOctave = texture2D(noisetex, nebulaPlaneCoord * 0.125).g;
                 baseOctave = max(baseOctave - 0.2, 0.0);
         float midOctave = texture2D(noisetex, nebulaPlaneCoord * 0.25).r;

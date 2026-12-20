@@ -4,6 +4,11 @@ void getDarknessFog(inout vec3 color, float lViewPos) {
 	float fog = lViewPos * darknessFactor * 0.01;
 		  fog = (1.0 - exp(-fog)) * darknessFactor;
 
+	if (gl_Fog.end > gl_Fog.start && gl_Fog.end < min(far, 512.0)) {
+		float darknessFog = clamp((lViewPos - gl_Fog.start) / (gl_Fog.end - gl_Fog.start), 0.0, 1.0);
+		fog = max(fog, darknessFog * darknessFactor);
+	}
+
     color *= 1.0 - fog;
 }
 #endif
@@ -205,7 +210,7 @@ void Fog(inout vec3 color, in vec3 viewPos, in vec3 atmosphereColor, in float z0
 	if (blindFactor > 0.0) getBlindFog(color, lViewPos);
 
 	#if MC_VERSION >= 11900
-	if (darknessFactor > 0.0) getDarknessFog(color, lViewPos);
+	if (darknessFactor > 0.0) getDarknessFog(color, length(viewPos));
 	#endif
 
 	#if defined MODDED_FOG && defined OVERWORLD

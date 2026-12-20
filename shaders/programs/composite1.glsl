@@ -8,6 +8,10 @@
 // VSH Data //
 in vec2 texCoord;
 
+#ifdef VL
+in float averageDepth;
+#endif
+
 // Uniforms //
 uniform sampler2D colortex0;
 
@@ -150,9 +154,27 @@ void main() {
 // VSH Data //
 out vec2 texCoord;
 
+#ifdef VL
+out float averageDepth;
+
+// Uniforms //
+uniform float viewWidth, viewHeight;
+uniform sampler2D depthtex0;
+#endif
+
 // Main //
 void main() {
 	texCoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
+
+	//The same depth samples are used for every pixel
+	#ifdef VL
+	averageDepth = 0.0;
+	for (float i = 0.1; i < 1.0; i += 0.1) {
+		float depthSample = texelFetch(depthtex0, ivec2(viewWidth * i * 0.55, viewHeight * 0.65), 0).r;
+			  depthSample = pow4(depthSample) * float(depthSample > 0.05);
+		averageDepth += depthSample * 0.1;
+	}
+	#endif
 
 	gl_Position = ftransform();
 }

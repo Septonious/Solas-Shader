@@ -229,8 +229,13 @@ void computeVolumetricClouds(inout vec4 vc, in vec3 atmosphereColor, float z, fl
         float cloudSpan = thickness * scale * 1.18;
         float cloudTop = cloudBottom + cloudSpan;
 
-        float lowerPlane = (cloudBottom - cameraPosition.y) / nWorldPos.y;
-        float upperPlane = (cloudTop - cameraPosition.y) / nWorldPos.y;
+        float verticalView = nWorldPos.y;
+        if (verticalView == 0.0) {
+            if (cameraPosition.y < cloudBottom || cameraPosition.y > cloudTop) return;
+            verticalView = cameraPosition.y == cloudTop ? -0.000001 : 0.000001;
+        }
+        float lowerPlane = (cloudBottom - cameraPosition.y) / verticalView;
+        float upperPlane = (cloudTop - cameraPosition.y) / verticalView;
 
         float nearestPlane = max(min(lowerPlane, upperPlane), 0.0);
         float farthestPlane = max(lowerPlane, upperPlane);
@@ -257,7 +262,6 @@ void computeVolumetricClouds(inout vec4 vc, in vec3 atmosphereColor, float z, fl
             vec2 wind = vec2(time * speed * 0.005, sin(time * speed * 0.1) * 0.01) * speed * 0.05;
 
             float cloud = 0.0;
-            float cloudFaded = 0.0;
             float cloudLighting = 0.0;
 			float ambientLighting = 0.0;
 
@@ -293,22 +297,20 @@ void computeVolumetricClouds(inout vec4 vc, in vec3 atmosphereColor, float z, fl
 					if (texture2DShadow(shadowtex1, ToShadow(worldPos)) <= 0.0) break;
 				}
 
-                float xzNormalizedDistance = length(rayPos.xz - cameraPosition.xz) * xzNormalizeFactor;
+                float xzNormalizedDistance = lWorldPos * xzNormalizeFactor;
+                if (rayPos.y < cloudBottom || rayPos.y > cloudTop || xzNormalizedDistance > fadeEnd) continue;
+
                 vec2 cloudCoord = rayPos.xz / scale;
-
 				float sampleAltitude = InvLerp(rayPos.y, cloudBottom, cloudTop);
-                float attenuation = step(cloudBottom, rayPos.y) * step(rayPos.y, cloudTop);
-
                 float noise = CloudSample(cloudCoord, wind, sampleAltitude, thickness, amount, density);
-                      noise *= attenuation * step(xzNormalizedDistance, fadeEnd);
-
                 if (noise <= 0.0001) continue;
 
-				float sampleAltitudeL = InvLerp(rayPos.y + worldLightVec.y, cloudBottom, cloudTop);
-                float attenuationL = step(cloudBottom, rayPos.y + worldLightVec.y) * step(rayPos.y + worldLightVec.y, cloudTop);
-
-                float lightingNoise = CloudSampleLowDetail(cloudCoord + worldLightVec.xy, wind, sampleAltitudeL, thickness, amount, density);
-                      lightingNoise *= attenuationL;
+                float lightingNoise = 0.0;
+                float lightHeight = rayPos.y + worldLightVec.y;
+                if (lightHeight >= cloudBottom && lightHeight <= cloudTop) {
+                    float sampleAltitudeL = InvLerp(lightHeight, cloudBottom, cloudTop);
+                    lightingNoise = CloudSampleLowDetail(cloudCoord + worldLightVec.xy, wind, sampleAltitudeL, thickness, amount, density);
+                }
 
 				float powder = 1.0 - exp(-pow4(noise) * 0.75);
 				float lightTransmittance = exp(-lightingNoise * (4.0 - timeBrightness)) * (1.0 + scattering * scattering);
@@ -323,14 +325,12 @@ void computeVolumetricClouds(inout vec4 vc, in vec3 atmosphereColor, float z, fl
 
                 cloud = fmix(cloud, 1.0, noise);
 
-                cloudFaded = fmix(cloudFaded, 1.0, noise);
-
                 if (currentDepth == maxDist && cloud > 0.5) {
                     currentDepth = sampleTotalLength;
                 }
             }
 
-            cloudFaded *= distanceFade;
+            float cloudFaded = cloud * distanceFade;
 			if (cloudFaded < dither) {
 				currentDepth = maxDist;
 			}
@@ -367,8 +367,8 @@ void computeVolumetricClouds(inout vec4 vc, in vec3 atmosphereColor, float z, fl
 #if MC_VERSION >= 12100 && defined END_FLASHES
 float endFlashPosToPoint(vec3 flashPosition, vec3 worldPos) {
     vec3 flashPos = mat3(gbufferModelViewInverse) * flashPosition;
-    vec2 flashCoord = flashPos.xz / (flashPos.y + length(flashPos));
-    vec2 nWorldPos = worldPos.xz / (length(worldPos) + worldPos.y) - flashCoord;
+    vec2 flashCoord = flashPos.xz / max(flashPos.y + length(flashPos), 0.000001);
+    vec2 nWorldPos = worldPos.xz / max(length(worldPos) + worldPos.y, 0.000001) - flashCoord;
     float flashPoint = 1.0 - clamp(length(nWorldPos), 0.0, 1.0);
 
     return flashPoint;
@@ -389,8 +389,9 @@ float getProtoplanetaryDisk(vec2 coord){
 void getEndCloudSample(vec2 rayPos, vec2 wind, float attenuation, inout float noise) {
 	rayPos *= 0.00025;
 
-	float worleyNoise = (1.0 - texture2D(noisetex, rayPos.xy + wind * 0.5).g) * 0.5 + 0.25;
-	float perlinNoise = texture2D(noisetex, rayPos.xy + wind * 0.5).r;
+	vec2 baseNoise = texture2D(noisetex, rayPos.xy + wind * 0.5).rg;
+	float worleyNoise = (1.0 - baseNoise.g) * 0.5 + 0.25;
+	float perlinNoise = baseNoise.r;
 	float noiseBase = perlinNoise * 0.5 + worleyNoise * 0.5;
 
 	float detailZ = floor(attenuation * END_DISK_THICKNESS) * 0.05;
@@ -441,10 +442,6 @@ void computeEndVolumetricClouds(inout vec4 vc, in vec3 atmosphereColor, float z,
         }
         #endif
 
-		#if MC_VERSION >= 12100 && defined END_FLASHES
-		vec3 worldEndFlashPosition = ToWorld(normalize(endFlashPosition * 10000.0)) * 24.0;
-		#endif
-
 		#if defined DISTANT_HORIZONS
 		float dhZ = texture2D(dhDepthTex0, texCoord).r;
 		vec4 dhScreenPos = vec4(texCoord, dhZ, 1.0);
@@ -461,8 +458,13 @@ void computeEndVolumetricClouds(inout vec4 vc, in vec3 atmosphereColor, float z,
 
 		//Setting the ray marcher
 		float cloudTop = END_DISK_HEIGHT + (END_DISK_THICKNESS + blackHoleDistortion * 5.0) * 10.0;
-		float lowerPlane = (END_DISK_HEIGHT - cameraPosition.y) / nWorldPos.y;
-		float upperPlane = (cloudTop - cameraPosition.y) / nWorldPos.y;
+		float verticalView = nWorldPos.y;
+		if (verticalView == 0.0) {
+			if (cameraPosition.y < END_DISK_HEIGHT || cameraPosition.y > cloudTop) return;
+			verticalView = cameraPosition.y == cloudTop ? -0.000001 : 0.000001;
+		}
+		float lowerPlane = (END_DISK_HEIGHT - cameraPosition.y) / verticalView;
+		float upperPlane = (cloudTop - cameraPosition.y) / verticalView;
 		float minDist = max(min(lowerPlane, upperPlane), 0.0);
 		float maxDist = max(lowerPlane, upperPlane);
 
@@ -506,8 +508,6 @@ void computeEndVolumetricClouds(inout vec4 vc, in vec3 atmosphereColor, float z,
 
                 vec3 worldPos = rayPos - cameraPosition;
 
-				float shadow1 = clamp(texture2DShadow(shadowtex1, ToShadow(worldPos)), 0.0, 1.0);
-
 				float noise = 0.0;
 				float lightingNoise = 0.0;
 				float rayDistance = length(worldPos.xz) * 0.1;
@@ -522,9 +522,12 @@ void computeEndVolumetricClouds(inout vec4 vc, in vec3 atmosphereColor, float z,
 
                 cloudLighting = fmix(cloudLighting, sampleLighting, noise * (1.0 - cloud * cloud));
 
-				if (length(worldPos) < shadowDistance) cloudLighting *= 0.5 + shadow1 * 0.5;
+				if (length(worldPos) < shadowDistance) {
+					float shadow1 = clamp(texture2DShadow(shadowtex1, ToShadow(worldPos)), 0.0, 1.0);
+					cloudLighting *= 0.5 + shadow1 * 0.5;
+				}
 				cloud = fmix(cloud, 1.0, noise);
-				noise *= pow8(smoothstep(4000.0, 8.0, rayDistance)); //Fog
+				noise *= pow8(smoothstep(-4000.0, -8.0, -rayDistance)); //Fog
 				cloudAlpha = fmix(cloudAlpha, 1.0, noise);
 
 				//gbuffers_water cloud discard check
@@ -536,8 +539,10 @@ void computeEndVolumetricClouds(inout vec4 vc, in vec3 atmosphereColor, float z,
 			//Final color calculations
             vec3 cloudColor = vec3(0.95, 1.0, 0.5) * endLightCol;
             #if MC_VERSION >= 12100 && defined END_FLASHES
-            float endFlashPoint = endFlashPosToPoint(endFlashPosition, worldPos);
-                 cloudColor = fmix(cloudColor, endFlashCol * (1.0 + endFlashPoint * endFlashPoint * 2.0), endFlashPoint * endFlashIntensity * 0.5);
+            if (endFlashIntensity > 0.0 && endFlashPosition != vec3(0.0)) {
+                float endFlashPoint = endFlashPosToPoint(endFlashPosition, worldPos);
+                     cloudColor = fmix(cloudColor, endFlashCol * (1.0 + endFlashPoint * endFlashPoint * 2.0), endFlashPoint * endFlashIntensity * 0.5);
+            }
             #endif
 			     cloudColor *= cloudLighting * (1.0 + scattering);
 

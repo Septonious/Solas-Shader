@@ -12,5 +12,6 @@ vec2 Reprojection(vec3 pos) {
 		 previousPosition = gbufferPreviousModelView * previousPosition;
 		 previousPosition = gbufferPreviousProjection * previousPosition;
 
+	if (previousPosition.w <= 0.0) return vec2(-1.0);
 	return previousPosition.xy / previousPosition.w * 0.5 + 0.5;
 }

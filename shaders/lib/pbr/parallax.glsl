@@ -1,13 +1,13 @@
 vec4 readNormal(vec2 coord) {
     coord = fract(coord) * vTexCoordAM.pq + vTexCoordAM.st;
-	return texture2DGradARB(normals, coord, dcdx, dcdy);
+	return textureGrad(normals, coord, dcdx, dcdy);
 }
 
 vec2 getParallaxCoord(vec2 texCoord, float parallaxFade, out float surfaceDepth) {
     vec2 coord = vTexCoord.st;
     surfaceDepth = 1.0;
 
-    if (viewVector != viewVector) {
+    if (parallaxFade >= 1.0 || viewVector != viewVector || viewVector.z == 0.0 || any(equal(vTexCoordAM.pq, vec2(0.0)))) {
         return texCoord;
     }
 
@@ -22,11 +22,12 @@ vec2 getParallaxCoord(vec2 texCoord, float parallaxFade, out float surfaceDepth)
     vec2 scaledDir = viewVector.xy * PARALLAX_DEPTH / -viewVector.z;
     vec2 stepDir = scaledDir * sampleStep * (1.0 - parallaxFade);
 
-    vec3 normalMap = readNormal(coord).xyz * 2.0 - 1.0;
+    vec4 normalTex = readNormal(coord);
+    vec3 normalMap = normalTex.xyz * 2.0 - 1.0;
     float normalCheck = normalMap.x + normalMap.y;
-    if (parallaxFade >= 1.0 || normalCheck < -1.999) return texCoord;
+    if (normalCheck < -1.999) return texCoord;
 
-    float depth = readNormal(coord).a;
+    float depth = normalTex.a;
 
     for (int i = 0; i < PARALLAX_QUALITY; i++){
         if (currentStep <= depth) break;
@@ -61,8 +62,8 @@ float getParallaxShadow(float surfaceDepth, float parallaxFade, vec2 coord, vec3
     vec2 ptexCoord = fract(newvTexCoord + parallaxDir.xy * sampleStep) * 
                      vTexCoordAM.pq + vTexCoordAM.st;
 
-    float texHeight = texture2DGradARB(normals, coord, dcdx, dcdy).a;
-    float texHeightOffset = texture2DGradARB(normals, ptexCoord, dcdx, dcdy).a;
+    float texHeight = textureGrad(normals, coord, dcdx, dcdy).a;
+    float texHeightOffset = textureGrad(normals, ptexCoord, dcdx, dcdy).a;
     float texFactor = clamp((height - texHeightOffset) / sampleStep + 1.0, 0.0, 1.0);
 
     height = mix(height, texHeight, texFactor);
@@ -73,7 +74,7 @@ float getParallaxShadow(float surfaceDepth, float parallaxFade, vec2 coord, vec3
         vec2 parallaxCoord = fract(newvTexCoord + parallaxDir.xy * i * sampleStep) * 
                              vTexCoordAM.pq + vTexCoordAM.st;
 
-        float offsetHeight = texture2DGradARB(normals, parallaxCoord, dcdx, dcdy).a;
+        float offsetHeight = textureGrad(normals, parallaxCoord, dcdx, dcdy).a;
         float sampleShadow = clamp(1.0 - (offsetHeight - currentHeight) * SELF_SHADOW_STRENGTH, 0.0, 1.0);
 
         parallaxShadow = min(parallaxShadow, sampleShadow);

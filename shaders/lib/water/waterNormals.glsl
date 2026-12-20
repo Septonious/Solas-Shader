@@ -31,6 +31,7 @@ float getWaterHeightMap(vec3 worldPos, vec2 offset) {
 }
 
 vec3 getParallaxWaves(vec3 waterPos, vec3 viewVector, float viewDistance) {
+	if (viewDistance == 0.0) return waterPos;
 	vec3 parallaxPos = waterPos;
 	
 	for(int i = 0; i < 4; i++) {

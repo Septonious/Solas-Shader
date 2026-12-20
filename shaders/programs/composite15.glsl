@@ -31,7 +31,9 @@ uniform mat4 gbufferPreviousModelView, gbufferModelViewInverse;
 uniform mat4 gbufferProjectionInverse;
 
 // Pipeline Constants //
+#ifdef MOTION_BLUR
 const bool colortex1MipmapEnabled = true;
+#endif
 
 // Includes //
 #ifdef MOTION_BLUR

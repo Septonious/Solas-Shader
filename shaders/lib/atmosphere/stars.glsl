@@ -5,7 +5,7 @@ float getNoise(vec2 pos) {
 void drawStars(inout vec3 color, in vec3 worldPos, in float VoU, in float VoL, in float caveFactor, in float nebulaFactor, in float occlusion, in float size) {
 	#ifdef OVERWORLD
     float spaceFactor = min(max(cameraPosition.y, 0.0) / KARMAN_LINE, 1.0);
-	float visibility = moonVisibility * moonVisibility * (1.0 - wetness) * sqrt(max(VoU, 0.0)) * caveFactor * (1.0 - occlusion) * (1.0 - spaceFactor) + spaceFactor * sqrt(VoU * 0.5 + 0.5);
+	float visibility = moonVisibility * moonVisibility * (1.0 - wetness) * sqrt(max(VoU, 0.0)) * caveFactor * (1.0 - occlusion) * (1.0 - spaceFactor) + spaceFactor * sqrt(max(VoU * 0.5 + 0.5, 0.0));
 	#else
 	float visibility = 1.0;
 	#endif
@@ -89,9 +89,9 @@ float DistLine(vec2 p, vec2 a, vec2 b) {
 // Draw a line with smooth edges
 float DrawLine(vec2 p, vec2 a, vec2 b) {
     float d = DistLine(p, a, b);
-    float m = smoothstep(SHOOTING_STARS_LINE_THICKNESS * 0.01, 0.00001, d);
+    float m = smoothstep(-SHOOTING_STARS_LINE_THICKNESS * 0.01, -0.00001, -d);
     float d2 = length(a - b);
-    m *= smoothstep(1.0, 0.5, d2) + smoothstep(0.04, 0.03, abs(d2 - 0.75));
+    m *= smoothstep(-1.0, -0.5, -d2) + smoothstep(-0.04, -0.03, -abs(d2 - 0.75));
     return m;
 }
 
@@ -119,7 +119,7 @@ float drawShootingStar(vec2 uv, vec2 startPos, vec2 direction) {
 
     vec2 toStart = gv - startPos;
     float alongTrail = dot(toStart, direction);
-    float trail = smoothstep(SHOOTING_STARS_TRAIL_LENGTH, -0.1, alongTrail);
+    float trail = smoothstep(-SHOOTING_STARS_TRAIL_LENGTH, 0.1, -alongTrail);
 
     float headBrightness = 1.0 + 3.0 / (1.0 + pow2((alongTrail - 1.0) * 8.0));
 

@@ -113,7 +113,7 @@ float calculateAO(float z, sampler2D depthtex, mat4 projectionInverse, float nea
 
 	return mix(ao, 1.0, pointiness);
 }
-#else
+#elif defined SSAO
 const vec2 aoSampleOffsets[4] = vec2[4](
 	vec2( 1.5,  0.5),
 	vec2(-0.5,  1.5),
